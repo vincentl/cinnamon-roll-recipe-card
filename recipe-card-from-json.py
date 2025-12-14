@@ -3,7 +3,8 @@
 Generate a multi-page recipe PDF from a JSON file.
 
 USAGE:
-    python generate_recipe_from_json.py --json recipe.json --out recipe.pdf
+    python recipe-card-from-json.py --json recipe.json --output recipe.pdf
+        [--columns 2] [--column-gutter 14] [--card-padding 8]
 
 JSON shape (abridged):
 {
@@ -36,9 +37,10 @@ from reportlab.platypus import (
     BaseDocTemplate,
     Flowable,
     Frame,
-    PageBreak,
     PageTemplate,
     Paragraph,
+    KeepInFrame,
+    KeepTogether,
     Spacer,
     Table,
     TableStyle,
@@ -189,60 +191,101 @@ class ComponentBanner(Flowable):
 
 
 def make_footer(version_text: str):
-    """Bottom-right version text on each page."""
+    """Bottom-right version text on each page (kept for backward compat)."""
+    return make_page_marks("", version_text)
+
+
+def make_page_marks(title_text: str, version_text: str):
+    """Draw a centered header and bottom-right footer on each page."""
+    title_text = title_text or ""
     version_text = version_text or ""
 
-    def _footer(canvas: Canvas, doc: BaseDocTemplate) -> None:
+    def _marks(canvas: Canvas, doc: BaseDocTemplate) -> None:
         canvas.saveState()
         try:
             margin = 36  # 0.5 in
-            font = "Helvetica"
-            size = 8
-            canvas.setFont(font, size)
+
+            # Header
+            header_font = "Helvetica-Bold"
+            header_size = 16
+            canvas.setFont(header_font, header_size)
+            canvas.setFillColor(colors.HexColor("#112c4c"))
+            tw = canvas.stringWidth(title_text, header_font, header_size)
+            x_title = (doc.pagesize[0] - tw) / 2.0
+            y_title = doc.pagesize[1] - margin * 0.6
+            canvas.drawString(x_title, y_title, title_text)
+
+            # Footer (version)
+            footer_font = "Helvetica"
+            footer_size = 8
+            canvas.setFont(footer_font, footer_size)
             canvas.setFillColor(colors.grey)
-            w = canvas.stringWidth(version_text, font, size)
-            x = doc.pagesize[0] - margin - w
-            y = margin / 2.0
-            canvas.drawString(x, y, version_text)
+            vw = canvas.stringWidth(version_text, footer_font, footer_size)
+            x_version = doc.pagesize[0] - margin - vw
+            y_version = margin / 2.0
+            canvas.drawString(x_version, y_version, version_text)
         finally:
             canvas.restoreState()
 
-    return _footer
+    return _marks
 
 
 # -----------------------------------------------------------------------------
 # Render
 # -----------------------------------------------------------------------------
 
-def build_pdf(json_path: str, out_path: str) -> None:
+def build_pdf(
+    json_path: str,
+    out_path: str,
+    columns: int = 2,
+    column_gutter: float = 14.0,
+    card_padding: float = 8.0,
+) -> None:
     data = load_recipe_json(Path(json_path))
 
     title: str = data.get("title", "Recipe")
     version: str = data.get("version", "")
     components: List[Dict[str, Any]] = data["components"]
+    columns = data.get("columns_override", columns)
+    column_gutter = data.get("column_gutter_override", column_gutter)
+    card_padding = data.get("card_padding_override", card_padding)
+
+    if columns < 1:
+        raise SystemExit("ERROR: columns must be >= 1.")
+    if column_gutter < 0:
+        raise SystemExit("ERROR: column_gutter must be >= 0.")
+    if card_padding < 0:
+        raise SystemExit("ERROR: card_padding must be >= 0.")
 
     doc = BaseDocTemplate(
         out_path,
         pagesize=letter,
-        leftMargin=72,
-        rightMargin=72,
+        leftMargin=54,   # slightly tighter margins for more column width
+        rightMargin=54,
         topMargin=36,
         bottomMargin=36,
     )
 
-    frame = Frame(
-        doc.leftMargin,
-        doc.bottomMargin,
-        doc.width,
-        doc.height,
-        leftPadding=0,
-        rightPadding=0,
-        topPadding=0,
-        bottomPadding=0
-    )
+    # Column layout: fill down the first column then continue in the second.
+    col_width = (doc.width - column_gutter * (columns - 1)) / columns
+    frames: List[Frame] = []
+    for i in range(columns):
+        x = doc.leftMargin + i * (col_width + column_gutter)
+        frames.append(
+            Frame(
+                x,
+                doc.bottomMargin,
+                col_width,
+                doc.height,
+                leftPadding=0,
+                rightPadding=0,
+                topPadding=0,
+                bottomPadding=0,
+            )
+        )
 
-    footer = make_footer(version)
-    tpl = PageTemplate(id="content", frames=[frame], onPage=footer)
+    page_marks = make_page_marks(title, version)
+    tpl = PageTemplate(id="content", frames=frames, onPage=page_marks)
     doc.addPageTemplates(tpl)
 
     styles = getSampleStyleSheet()
@@ -271,10 +314,30 @@ def build_pdf(json_path: str, out_path: str) -> None:
             name="InstructionBlock",
             parent=styles["Normal"],
             fontName="Helvetica",
-            fontSize=11,
-            leading=14,
-            spaceBefore=2,
-            spaceAfter=6,
+            fontSize=10,
+            leading=12,
+            spaceBefore=1,
+            spaceAfter=3,
+        )
+    )
+    styles.add(
+        ParagraphStyle(
+            name="CardRecipeLabel",
+            fontName="Helvetica-Bold",
+            fontSize=10,
+            textColor=colors.HexColor("#112c4c"),
+            spaceAfter=4,
+            leftIndent=0,
+        )
+    )
+    styles.add(
+        ParagraphStyle(
+            name="InstructionHeaderSmall",
+            fontName="Helvetica-Bold",
+            fontSize=10.5,
+            textColor=colors.HexColor("#3b6790"),
+            spaceBefore=5,
+            spaceAfter=3,
         )
     )
 
@@ -286,7 +349,12 @@ def build_pdf(json_path: str, out_path: str) -> None:
                     ("TEXTCOLOR", (0, 0), (-1, 0), colors.white),
                     ("ALIGN", (0, 0), (-1, -1), "LEFT"),
                     ("FONTNAME", (0, 0), (-1, 0), "Helvetica-Bold"),
-                    ("BOTTOMPADDING", (0, 0), (-1, 0), 6),
+                    ("TOPPADDING", (0, 0), (-1, 0), 4),
+                    ("BOTTOMPADDING", (0, 0), (-1, 0), 4),
+                    ("LEFTPADDING", (0, 0), (-1, -1), 4),
+                    ("RIGHTPADDING", (0, 0), (-1, -1), 4),
+                    ("TOPPADDING", (0, 1), (-1, -1), 2),
+                    ("BOTTOMPADDING", (0, 1), (-1, -1), 2),
                     ("GRID", (0, 0), (-1, -1), 0.25, colors.grey),
                 ]
             )
@@ -294,56 +362,85 @@ def build_pdf(json_path: str, out_path: str) -> None:
 
     story: List[Any] = []
 
-    for idx, comp in enumerate(components):
-        if idx > 0:
-            story.append(PageBreak())
+    def build_component_card(comp: Dict[str, Any]) -> Flowable:
+        inner: List[Any] = []
 
-        # Same title on each component page (as in original output)
-        story.append(Paragraph(title, styles["MainTitle"]))
-
-        # Component header with TWO rounded rules, centered
-        story.append(
+        inner.append(
             ComponentBanner(
                 text=comp["name"],
-                container_width=doc.width,
-                line_thickness=2.83465,
+                container_width=col_width - 2 * card_padding,
+                line_thickness=1.5,
                 color=colors.HexColor("#112c4c"),
                 font_name="Helvetica-Bold",
-                font_size=16,
-                gap_above=16,
-                padding_top=6,
-                padding_bottom=6,
-                gap_below=8,
-                top_text_correction=2,
+                font_size=14,
+                gap_above=4,
+                padding_top=2,
+                padding_bottom=2,
+                gap_below=4,
+                top_text_correction=1,
             )
         )
-        story.append(Spacer(1, 12))
+        inner.append(Spacer(1, 4))
 
         # Optional equipment (single-column)
         equipment: List[List[str]] = comp.get("equipment", [])
         if equipment:
-            eq_table = Table([["Equipment"]] + equipment, colWidths=[doc.width], hAlign="LEFT")
+            eq_table = Table(
+                [["Equipment"]] + equipment,
+                colWidths=[col_width - 2 * card_padding],
+                hAlign="LEFT",
+            )
             style_headered_table(eq_table)
-            story.append(eq_table)
-            story.append(Spacer(1, 12))
+            inner.append(eq_table)
+            inner.append(Spacer(1, 6))
 
         # Ingredients table
         ingredients: List[List[str]] = comp.get("ingredients", [])
         if ingredients:
             ing_table = Table(
                 [["Ingredient", "Amount"]] + ingredients,
-                colWidths=[doc.width * 0.65, doc.width * 0.35],
+                colWidths=[
+                    (col_width - 2 * card_padding) * 0.65,
+                    (col_width - 2 * card_padding) * 0.35,
+                ],
                 hAlign="LEFT",
             )
             style_headered_table(ing_table)
-            story.append(ing_table)
+            inner.append(ing_table)
 
         # Instructions
         instructions: List[str] = comp.get("instructions", [])
         if instructions:
-            story.append(Paragraph("Instructions", styles["InstructionHeader"]))
+            inner.append(Paragraph("Instructions", styles["InstructionHeaderSmall"]))
             for step in instructions:
-                story.append(Paragraph(step, styles["InstructionBlock"]))
+                inner.append(Paragraph(step, styles["InstructionBlock"]))
+
+        # Keep contents together in the column
+        body = KeepInFrame(
+            maxWidth=col_width - 2 * card_padding,
+            maxHeight=doc.height - 12,
+            content=inner,
+            hAlign="LEFT",
+            vAlign="TOP",
+            mode="shrink",  # scale down if a card overflows the column height
+        )
+
+        card = Table(
+            [[body]],
+            colWidths=[col_width],
+            style=TableStyle(
+                [
+                    ("BACKGROUND", (0, 0), (-1, -1), colors.HexColor("#f7f9fc")),
+                    ("BOX", (0, 0), (-1, -1), 0.75, colors.HexColor("#c5d3e0")),
+                    ("INNERPADDING", (0, 0), (-1, -1), card_padding),
+                ]
+            ),
+        )
+        return KeepTogether(card)
+
+    for comp in components:
+        story.append(build_component_card(comp))
+        story.append(Spacer(1, 12))
 
     doc.build(story)
 
@@ -356,12 +453,36 @@ def parse_args(argv: Optional[Sequence[str]] = None):
     ap = argparse.ArgumentParser(description="Render a recipe PDF from JSON.")
     ap.add_argument("--json", required=True, help="Path to recipe JSON file")
     ap.add_argument("--output", required=True, help="Output PDF path")
+    ap.add_argument(
+        "--columns",
+        type=int,
+        default=2,
+        help="Number of columns to flow cards through (default: 2)",
+    )
+    ap.add_argument(
+        "--column-gutter",
+        type=float,
+        default=14.0,
+        help="Gutter space between columns in points (default: 14)",
+    )
+    ap.add_argument(
+        "--card-padding",
+        type=float,
+        default=8.0,
+        help="Inner padding for each card in points (default: 8)",
+    )
     return ap.parse_args(argv)
 
 
 def main(argv: Optional[Sequence[str]] = None) -> None:
     args = parse_args(argv)
-    build_pdf(args.json, args.output)
+    build_pdf(
+        json_path=args.json,
+        out_path=args.output,
+        columns=args.columns,
+        column_gutter=args.column_gutter,
+        card_padding=args.card_padding,
+    )
 
 
 if __name__ == "__main__":
