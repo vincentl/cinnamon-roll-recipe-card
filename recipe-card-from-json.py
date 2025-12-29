@@ -9,6 +9,7 @@ USAGE:
 JSON shape (abridged):
 {
   "title": "Milkbar Carrot Graham Cake",
+  "yield": "12 slices",
   "version": "v0.0.0",
   "components": [
     {
@@ -192,18 +193,22 @@ class ComponentBanner(Flowable):
 
 def make_footer(version_text: str):
     """Bottom-right version text on each page (kept for backward compat)."""
-    return make_page_marks("", version_text)
+    return make_page_marks("", version_text, "")
 
 
-def make_page_marks(title_text: str, version_text: str):
+def make_page_marks(title_text: str, version_text: str, yield_text: str = ""):
     """Draw a centered header and bottom-right footer on each page."""
     title_text = title_text or ""
     version_text = version_text or ""
+    yield_text = f'Yield: {yield_text}' or ""
 
     def _marks(canvas: Canvas, doc: BaseDocTemplate) -> None:
         canvas.saveState()
         try:
-            margin = 36  # 0.5 in
+            top_margin = getattr(doc, "topMargin", 72)
+            left_margin = getattr(doc, "leftMargin", 72)
+            right_margin = getattr(doc, "rightMargin", left_margin)
+            bottom_margin = getattr(doc, "bottomMargin", 72)
 
             # Header
             header_font = "Helvetica-Bold"
@@ -212,8 +217,19 @@ def make_page_marks(title_text: str, version_text: str):
             canvas.setFillColor(colors.HexColor("#112c4c"))
             tw = canvas.stringWidth(title_text, header_font, header_size)
             x_title = (doc.pagesize[0] - tw) / 2.0
-            y_title = doc.pagesize[1] - margin * 0.6
+            y_title = doc.pagesize[1] - top_margin * 0.75
             canvas.drawString(x_title, y_title, title_text)
+
+            # Yield (top-right)
+            if yield_text:
+                yield_font = "Helvetica"
+                yield_size = 10
+                canvas.setFont(yield_font, yield_size)
+                canvas.setFillColor(colors.grey)
+                yw = canvas.stringWidth(yield_text, yield_font, yield_size)
+                x_yield = doc.pagesize[0] - right_margin - yw
+                y_yield = doc.pagesize[1] - top_margin + yield_size
+                canvas.drawString(x_yield, y_yield, yield_text)
 
             # Footer (version)
             footer_font = "Helvetica"
@@ -221,8 +237,8 @@ def make_page_marks(title_text: str, version_text: str):
             canvas.setFont(footer_font, footer_size)
             canvas.setFillColor(colors.grey)
             vw = canvas.stringWidth(version_text, footer_font, footer_size)
-            x_version = doc.pagesize[0] - margin - vw
-            y_version = margin / 2.0
+            x_version = doc.pagesize[0] - right_margin - vw
+            y_version = bottom_margin / 2.0
             canvas.drawString(x_version, y_version, version_text)
         finally:
             canvas.restoreState()
@@ -239,12 +255,13 @@ def build_pdf(
     out_path: str,
     columns: int = 2,
     column_gutter: float = 14.0,
-    card_padding: float = 8.0,
+    card_padding: float = 6.0,
 ) -> None:
     data = load_recipe_json(Path(json_path))
 
     title: str = data.get("title", "Recipe")
     version: str = data.get("version", "")
+    recipe_yield: str = data.get("yield", "")
     components: List[Dict[str, Any]] = data["components"]
     columns = data.get("columns_override", columns)
     column_gutter = data.get("column_gutter_override", column_gutter)
@@ -262,8 +279,8 @@ def build_pdf(
         pagesize=letter,
         leftMargin=54,   # slightly tighter margins for more column width
         rightMargin=54,
-        topMargin=36,
-        bottomMargin=36,
+        topMargin=62,
+        bottomMargin=48,
     )
 
     # Column layout: fill down the first column then continue in the second.
@@ -281,10 +298,11 @@ def build_pdf(
                 rightPadding=0,
                 topPadding=0,
                 bottomPadding=0,
+                id=f"col-{i}",
             )
         )
 
-    page_marks = make_page_marks(title, version)
+    page_marks = make_page_marks(title, version, recipe_yield)
     tpl = PageTemplate(id="content", frames=frames, onPage=page_marks)
     doc.addPageTemplates(tpl)
 
@@ -314,10 +332,10 @@ def build_pdf(
             name="InstructionBlock",
             parent=styles["Normal"],
             fontName="Helvetica",
-            fontSize=10,
+            fontSize=9,
             leading=12,
             spaceBefore=1,
-            spaceAfter=3,
+            spaceAfter=4,
         )
     )
     styles.add(
@@ -336,7 +354,7 @@ def build_pdf(
             fontName="Helvetica-Bold",
             fontSize=10.5,
             textColor=colors.HexColor("#3b6790"),
-            spaceBefore=5,
+            spaceBefore=6,
             spaceAfter=3,
         )
     )
@@ -349,18 +367,17 @@ def build_pdf(
                     ("TEXTCOLOR", (0, 0), (-1, 0), colors.white),
                     ("ALIGN", (0, 0), (-1, -1), "LEFT"),
                     ("FONTNAME", (0, 0), (-1, 0), "Helvetica-Bold"),
-                    ("TOPPADDING", (0, 0), (-1, 0), 4),
-                    ("BOTTOMPADDING", (0, 0), (-1, 0), 4),
-                    ("LEFTPADDING", (0, 0), (-1, -1), 4),
-                    ("RIGHTPADDING", (0, 0), (-1, -1), 4),
-                    ("TOPPADDING", (0, 1), (-1, -1), 2),
-                    ("BOTTOMPADDING", (0, 1), (-1, -1), 2),
+                    ("FONTSIZE", (0, 0), (-1, -1), 9),
+                    ("TOPPADDING", (0, 0), (-1, 0), 3),
+                    ("BOTTOMPADDING", (0, 0), (-1, 0), 3),
+                    ("LEFTPADDING", (0, 0), (-1, -1), 3),
+                    ("RIGHTPADDING", (0, 0), (-1, -1), 3),
+                    ("TOPPADDING", (0, 1), (-1, -1), 1),
+                    ("BOTTOMPADDING", (0, 1), (-1, -1), 1),
                     ("GRID", (0, 0), (-1, -1), 0.25, colors.grey),
                 ]
             )
         )
-
-    story: List[Any] = []
 
     def build_component_card(comp: Dict[str, Any]) -> Flowable:
         inner: List[Any] = []
@@ -373,14 +390,14 @@ def build_pdf(
                 color=colors.HexColor("#112c4c"),
                 font_name="Helvetica-Bold",
                 font_size=14,
-                gap_above=4,
+                gap_above=3,
                 padding_top=2,
                 padding_bottom=2,
-                gap_below=4,
+                gap_below=3,
                 top_text_correction=1,
             )
         )
-        inner.append(Spacer(1, 4))
+        inner.append(Spacer(1, 3))
 
         # Optional equipment (single-column)
         equipment: List[List[str]] = comp.get("equipment", [])
@@ -415,14 +432,13 @@ def build_pdf(
             for step in instructions:
                 inner.append(Paragraph(step, styles["InstructionBlock"]))
 
-        # Keep contents together in the column
         body = KeepInFrame(
             maxWidth=col_width - 2 * card_padding,
-            maxHeight=doc.height - 12,
+            maxHeight=doc.height,
             content=inner,
             hAlign="LEFT",
             vAlign="TOP",
-            mode="shrink",  # scale down if a card overflows the column height
+            mode="shrink",
         )
 
         card = Table(
@@ -438,9 +454,11 @@ def build_pdf(
         )
         return KeepTogether(card)
 
-    for comp in components:
+    story: List[Any] = []
+    for idx, comp in enumerate(components):
         story.append(build_component_card(comp))
-        story.append(Spacer(1, 12))
+        if idx < len(components) - 1:
+            story.append(Spacer(1, 8))
 
     doc.build(story)
 
@@ -468,8 +486,8 @@ def parse_args(argv: Optional[Sequence[str]] = None):
     ap.add_argument(
         "--card-padding",
         type=float,
-        default=8.0,
-        help="Inner padding for each card in points (default: 8)",
+        default=6.0,
+        help="Inner padding for each card in points (default: 6)",
     )
     return ap.parse_args(argv)
 

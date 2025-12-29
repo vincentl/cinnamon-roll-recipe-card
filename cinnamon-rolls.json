@@ -1,73 +1,80 @@
 {
   "title": "Next-Day Soft Cinnamon Rolls",
-  "version": "v1.0.0",
+  "yield": "12 rolls",
+  "version": "v1.0.1",
   "columns_override": 2,
   "column_gutter_override": 14,
-  "card_padding_override": 8,
+  "card_padding_override": 6,
   "components": [
     {
-      "name": "Dough & Assembly",
+      "name": "Dough",
       "ingredients": [
-        ["bread flour, King Arthur", "105 g"],
-        ["boiling water", "105 g"],
-        ["russet potato", "150 g"],
-        ["whole milk", "380 g"],
-        ["egg", "56 g"],
-        ["sugar", "70 g"],
-        ["instant yeast, SAF Gold", "8 g"],
-        ["bread flour, King Arthur", "595 g"],
-        ["dough improver, Bakers Club", "1.4 g"],
-        ["salt", "14 g"],
-        ["unsalted butter, soft", "70 g"]
+        ["bread flour, King Arthur", "105 grams"],
+        ["boiling water", "105 grams"],
+        ["russet potato", "150 grams"],
+        ["whole milk", "380 grams"],
+        ["egg", "56 grams"],
+        ["sugar", "70 grams"],
+        ["instant yeast, SAF Gold", "8 grams"],
+        ["bread flour, King Arthur", "595 grams"],
+        ["dough improver, Bakers Club", "1.4 grams"],
+        ["salt", "14 grams"],
+        ["unsalted butter, soft", "70 grams"]
       ],
       "instructions": [
-        "Make yudane — stir 105 g boiling water into 105 g bread flour until a paste forms, cover, and cool to room temp.",
-        "Make masked potato — Combine 150 g peeled and small-dice russet potato with 15 g water in a microwave safe bowl, cover tightly with plastic wrap, microwave 5 minutes, leave covered and cool 10 minutes, uncover, mash, weigh 104 g and discard remaining.",
-        "Stage 1 (Famag IM-5S speeds): add yudane, mashed potato, milk, egg, sugar, yeast, bread flour, dough improver (no salt yet) to mixer; mix speed 1 for 2 minutes.",
+        "Yudane — stir 105 grams boiling water into 105 grams bread flour to form a paste; cool to room temperature.",
+        "Mashed potato — Microwave 150 grams peeled russet potato (small dice) with 15 grams water in a covered microwave-safe bowl for 5 minutes; rest 10 minutes, uncover, mash, use 104 grams and discard remaining.",
+        "Add yudane, mashed potato, milk, egg, sugar, yeast, bread flour, dough improver to mixer bowl; mix speed 1 (Famag IM-5S speeds) for 2 minutes.",
         "Rest 10 minutes.",
-        "Stage 2: add salt; mix speed 2 for 4 minutes, then speed 4 for 4 minutes.",
-        "Stage 3: add softened butter in 3-4 additions; mix speed 2 for 3 minutes, then speed 6 for 6 minutes; rest 10 minutes, then speed 6 for 2 minutes.",
-        "Bulk ferment 60-75 minutes at 78-80°F until 60-70% risen.",
-        "On a lightly floured surface, roll dough to roughly 18x18 inches square.",
-        "Spread prepared cinnamon goo evenly over dough.",
-        "Roll up into a cylinder. Trim ends if needed; slice into 12 even rolls with floss.",
-        "Line a 12x16 inch pan with parchment; arrange rolls 3x4. Cover and let rise while oven preheats.",
-        "Preheat oven to 325°F with rack upper-middle (no stone/steel).",
-        "Bake 30-35 minutes, rotating halfway; tent if browning early. Target 190°F internal temperature.",
-        "Frosting timing: make frosting during bake. When rolls are hot, spread half the frosting to melt; cool 5-20 minutes; apply remaining frosting."
-      ]
-    },
-    {
-      "name": "Cinnamon Goo Filling",
-      "ingredients": [
-        ["dark brown sugar", "150 g"],
-        ["unsalted butter", "70 g"],
-        ["heavy cream", "135 g"],
-        ["tapioca starch", "15 g"],
-        ["Saigon cinnamon", "5 g"],
-        ["Korintje cinnamon", "5 g"],
-        ["kosher salt", "1.5 g"],
-        ["vanilla", "4 g"]
-      ],
-      "instructions": [
-        "Whisk brown sugar, tapioca starch, cinnamon, and salt together to break up any clumps.",
-        "In a saucepan over medium-low, melt butter with heavy cream until combined (do not boil).",
-        "Whisk in the dry mix until smooth and glossy; cook gently 2-3 minutes until slightly thickened.",
-        "Remove from heat, stir in vanilla, and cool until spreadable before applying to rolled-out dough."
+        "Add salt; mix speed 2 for 4 minutes, then speed 4 for 4 minutes.",
+        "Add softened butter in 3-4 additions; mix speed 2 for 3 minutes, then speed 6 for 6 minutes; rest 10 minutes, then speed 6 for 2 minutes.",
+        "The dough should be smooth, soft, and tacky. Use a few slap-and-folds on a clean countertop to bring the dough together into a smooth ball. Place in a bowl and cover.",
+        "Raise 60-75 minutes at 78-80°F until 60-70% risen."
       ]
     },
     {
       "name": "Cream Cheese Frosting",
       "ingredients": [
-        ["unsalted butter, softened", "113 g"],
-        ["cream cheese, softened", "113 g"],
-        ["Vanilla", "5 g"],
+        ["unsalted butter, softened", "113 grams"],
+        ["cream cheese, softened", "113 grams"],
+        ["vanilla", "5 grams"],
         ["kosher salt", "1 pinch"],
-        ["powdered sugar", "120 g"]
+        ["powdered sugar", "120 grams"]
       ],
       "instructions": [
-        "Beat softened butter, cream cheese, vanilla, and salt until smooth.",
-        "Add powdered sugar and beat until light and spreadable."
+        "Beat butter, cream cheese, vanilla, and salt. Add powdered sugar and beat until light and smooth."
+      ]
+    },
+    {
+      "name": "Cinnamon Goo Filling",
+      "ingredients": [
+        ["dark brown sugar", "150 grams"],
+        ["tapioca starch", "15 grams"],
+        ["Saigon cinnamon", "5 grams"],
+        ["Korintje cinnamon", "5 grams"],
+        ["kosher salt", "1.5 grams"],
+        ["heavy cream", "135 grams"],
+        ["unsalted butter", "70 grams"],
+        ["vanilla", "4 grams"]
+      ],
+      "instructions": [
+        "Whisk brown sugar, tapioca starch, cinnamon, and salt together and then whisk in heavy cream and add butter.",
+        "Heat over medium heat, whisking constantly, until the mixture reaches a gentle simmer; cook 45–60 seconds until thickened.",
+        "Remove from heat, stir in vanilla, and cool until spreadable before applying to rolled-out dough."
+      ]
+    },
+    {
+      "name": "Assembly & Bake",
+      "ingredients": [["Flour for dusting", "as needed"]],
+      "instructions": [
+        "The dough is soft and will not hold a tight cylinder after rolling. Handle gently during slicing and when transferring the rolls to the pan.",
+        "On a lightly floured surface, roll dough to roughly 18x18 inches square.",
+        "Spread prepared cinnamon goo evenly over dough.",
+        "Roll up into a loose cylinder. Trim ends if needed; slice into 12 even rolls with floss.",
+        "Line a 12x16 inch pan with parchment; arrange rolls 3x4. Cover and let rise while oven preheats.",
+        "Preheat oven to 325°F with rack upper-middle (no stone/steel).",
+        "Bake 30-35 minutes, rotating halfway; tent if browning early. Target 190°F internal temperature.",
+        "Frosting timing: make frosting during bake. When rolls are hot, spread half the frosting to melt; cool 5-20 minutes; apply remaining frosting."
       ]
     }
   ]
