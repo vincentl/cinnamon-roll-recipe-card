@@ -11,6 +11,8 @@ JSON shape (abridged):
   "title": "Milkbar Carrot Graham Cake",
   "yield": "12 slices",
   "version": "v0.0.0",
+  "source": "Author Name",
+  "license": ["License: CC BY-NC-SA 4.0", "🅭🅯🄎"],  # optional second entry for CC glyphs
   "components": [
     {
       "name": "Carrot Cake",
@@ -33,6 +35,7 @@ from reportlab.lib import colors
 from reportlab.lib.pagesizes import letter
 from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
 from reportlab.pdfbase import pdfmetrics
+from reportlab.pdfbase.ttfonts import TTFont
 from reportlab.pdfgen.canvas import Canvas
 from reportlab.platypus import (
     BaseDocTemplate,
@@ -70,6 +73,10 @@ def load_recipe_json(path: Path) -> Dict[str, Any]:
         print("WARN: Missing 'title'; defaulting to 'Recipe'.")
     if "version" not in data:
         print("WARN: Missing 'version'; footer will be blank.")
+    if "source" not in data:
+        print("WARN: Missing 'source'; footer will omit source.")
+    if "license" not in data:
+        print("WARN: Missing 'license'; footer will omit license.")
 
     # Component-level checks
     for idx, comp in enumerate(data["components"], start=1):
@@ -102,6 +109,53 @@ def load_recipe_json(path: Path) -> Dict[str, Any]:
                 )
 
     return data
+
+
+def register_ccsymbols_font(font_name: str = "CCSymbols") -> str:
+    """Register CCSymbols font so CC license glyphs render correctly."""
+    if font_name in pdfmetrics.getRegisteredFontNames():
+        return font_name
+
+    search_paths = [
+        Path.home() / "Library/Fonts/CCSymbols.ttf",
+        Path("/Library/Fonts/CCSymbols.ttf"),
+        Path("/System/Library/Fonts/CCSymbols.ttf"),
+    ]
+    for font_path in search_paths:
+        if font_path.exists():
+            pdfmetrics.registerFont(TTFont(font_name, str(font_path)))
+            return font_name
+
+    raise SystemExit(
+        "ERROR: CCSymbols font not found. Install CCSymbols.ttf (e.g., ~/Library/Fonts/CCSymbols.ttf)."
+    )
+
+
+def parse_license(raw_license: Any) -> Tuple[str, str]:
+    """
+    Normalize the license field into (label, symbols).
+
+    Accepts:
+      - missing/None: returns ("", "")
+      - string: treated as the label
+      - list of 1-2 strings: [label] or [label, cc_symbols]
+    """
+    if raw_license in (None, ""):
+        return "", ""
+
+    if isinstance(raw_license, list):
+        if not (1 <= len(raw_license) <= 2):
+            raise SystemExit("ERROR: 'license' list must have 1 or 2 string entries.")
+        if any(not isinstance(item, str) for item in raw_license):
+            raise SystemExit("ERROR: 'license' entries must be strings.")
+        label = raw_license[0] if raw_license else ""
+        symbols = raw_license[1] if len(raw_license) > 1 else ""
+        return label, symbols
+
+    if isinstance(raw_license, str):
+        return raw_license, ""
+
+    raise SystemExit("ERROR: 'license' must be a string or a list of up to 2 strings.")
 
 
 # -----------------------------------------------------------------------------
@@ -193,14 +247,25 @@ class ComponentBanner(Flowable):
 
 def make_footer(version_text: str):
     """Bottom-right version text on each page (kept for backward compat)."""
-    return make_page_marks("", version_text, "")
+    return make_page_marks("", version_text, "", "", "", "", "Helvetica")
 
 
-def make_page_marks(title_text: str, version_text: str, yield_text: str = ""):
-    """Draw a centered header and bottom-right footer on each page."""
+def make_page_marks(
+    title_text: str,
+    version_text: str,
+    yield_text: str = "",
+    source_text: str = "",
+    license_label: str = "",
+    license_symbols: str = "",
+    license_symbol_font: str = "Helvetica",
+):
+    """Draw a centered header and footer on each page."""
     title_text = title_text or ""
     version_text = version_text or ""
     yield_text = f'Yield: {yield_text}' or ""
+    source_text = source_text or ""
+    license_label = license_label or ""
+    license_symbols = license_symbols or ""
 
     def _marks(canvas: Canvas, doc: BaseDocTemplate) -> None:
         canvas.saveState()
@@ -234,12 +299,33 @@ def make_page_marks(title_text: str, version_text: str, yield_text: str = ""):
             # Footer (version)
             footer_font = "Helvetica"
             footer_size = 8
-            canvas.setFont(footer_font, footer_size)
             canvas.setFillColor(colors.grey)
-            vw = canvas.stringWidth(version_text, footer_font, footer_size)
-            x_version = doc.pagesize[0] - right_margin - vw
-            y_version = bottom_margin / 2.0
-            canvas.drawString(x_version, y_version, version_text)
+            if source_text:
+                canvas.setFont(footer_font, footer_size)
+                x_source = left_margin
+                y_source = bottom_margin / 2.0
+                canvas.drawString(x_source, y_source, source_text)
+            if license_label or license_symbols:
+                y_symbols = bottom_margin / 2.0
+                y_label = y_symbols + 2*footer_size + 2
+                center_x = doc.pagesize[0] / 2.0
+
+                if license_label:
+                    canvas.setFont(footer_font, footer_size)
+                    label_width = canvas.stringWidth(license_label, footer_font, footer_size)
+                    x_label = center_x - label_width / 2.0
+                    canvas.drawString(x_label, y_label, license_label)
+                if license_symbols:
+                    canvas.setFont(license_symbol_font, 2 * footer_size)
+                    symbols_width = canvas.stringWidth(license_symbols, license_symbol_font, 2 * footer_size)
+                    x_symbols = center_x - symbols_width / 2.0
+                    canvas.drawString(x_symbols, y_symbols, license_symbols)
+            if version_text:
+                canvas.setFont(footer_font, footer_size)
+                vw = canvas.stringWidth(version_text, footer_font, footer_size)
+                x_version = doc.pagesize[0] - right_margin - vw
+                y_version = bottom_margin / 2.0
+                canvas.drawString(x_version, y_version, version_text)
         finally:
             canvas.restoreState()
 
@@ -262,6 +348,8 @@ def build_pdf(
     title: str = data.get("title", "Recipe")
     version: str = data.get("version", "")
     recipe_yield: str = data.get("yield", "")
+    source: str = data.get("source", "")
+    license_label, license_symbols = parse_license(data.get("license"))
     components: List[Dict[str, Any]] = data["components"]
     columns = data.get("columns_override", columns)
     column_gutter = data.get("column_gutter_override", column_gutter)
@@ -273,6 +361,10 @@ def build_pdf(
         raise SystemExit("ERROR: column_gutter must be >= 0.")
     if card_padding < 0:
         raise SystemExit("ERROR: card_padding must be >= 0.")
+
+    license_symbol_font = "Helvetica"
+    if license_symbols:
+        license_symbol_font = register_ccsymbols_font()
 
     doc = BaseDocTemplate(
         out_path,
@@ -302,7 +394,15 @@ def build_pdf(
             )
         )
 
-    page_marks = make_page_marks(title, version, recipe_yield)
+    page_marks = make_page_marks(
+        title,
+        version,
+        recipe_yield,
+        source,
+        license_label,
+        license_symbols,
+        license_symbol_font,
+    )
     tpl = PageTemplate(id="content", frames=frames, onPage=page_marks)
     doc.addPageTemplates(tpl)
 

@@ -1,7 +1,9 @@
 {
   "title": "Next-Day Soft Cinnamon Rolls",
   "yield": "12 rolls",
-  "version": "v1.0.1",
+  "version": "v1.0.2",
+  "source": "Author: Vincent Lucarelli",
+  "license": ["License: CC BY-SA 4.0", "🅭🅯🄎"],
   "columns_override": 2,
   "column_gutter_override": 14,
   "card_padding_override": 6,
